@@ -136,7 +136,7 @@ final class EpocCamBrowser {
             }
             for mc in self.conns where mc.everLive && !mc.dropped {
                 if now - mc.lastActivity > Self.kStallTimeout {
-                    NSLog("EpocCam: no frames for %.0fs on %@ – dropping stalled connection",
+                    NSLog("ExMaKino: no frames for %.0fs on %@ – dropping stalled connection",
                           now - mc.lastActivity, mc.deviceKey ?? "?")
                     mc.conn?.cancel()
                     self.handleDisconnect(mc)
@@ -229,7 +229,7 @@ final class EpocCamBrowser {
                 let sa = a.slot!, sb = b.slot!
                 a.slot = sb; b.slot = sa
                 self.persistSlot(a); self.persistSlot(b)
-                NSLog("EpocCam: swapped — %@↔%@", sa.label, sb.label)
+                NSLog("ExMaKino: swapped — %@↔%@", sa.label, sb.label)
                 // Both panes stay filled; a fresh frame will refresh each.
                 DispatchQueue.main.async { self.onSwap?() }
             case 1:
@@ -238,14 +238,14 @@ final class EpocCamBrowser {
                 let other: CameraSlot = old == .a ? .b : .a
                 a.slot = other
                 self.persistSlot(a)
-                NSLog("EpocCam: moved single feed %@ -> %@", old.label, other.label)
+                NSLog("ExMaKino: moved single feed %@ -> %@", old.label, other.label)
                 // Move the state first, then vacate: postStatus also hops to the main queue,
                 // so this ordering guarantees the clear lands on the now-empty slot rather
                 // than wiping the state we just moved onto the occupied one.
                 DispatchQueue.main.async { self.onSwap?() }
                 self.postStatus(old, "Searching for camera \(old.label)…")
             default:
-                NSLog("EpocCam: swap requested but no live feeds")
+                NSLog("ExMaKino: swap requested but no live feeds")
             }
         }
     }
@@ -283,16 +283,16 @@ final class EpocCamBrowser {
         }
 
         b.stateUpdateHandler = { [weak self] state in
-            NSLog("EpocCam: browser state -> %@", "\(state)")
+            NSLog("ExMaKino: browser state -> %@", "\(state)")
             guard let self else { return }
             switch state {
             case .failed(let err):
-                NSLog("EpocCam: browser failed: %@ – restarting in 5s", err.localizedDescription)
+                NSLog("ExMaKino: browser failed: %@ – restarting in 5s", err.localizedDescription)
                 self.noteTrouble("the discovery browser failed: \(err.localizedDescription)")
                 self.browser = nil
                 self.queue.asyncAfter(deadline: .now() + 5.0) { [weak self] in self?.startBrowser() }
             case .waiting(let err):
-                NSLog("EpocCam: browser waiting: %@", err.localizedDescription)
+                NSLog("ExMaKino: browser waiting: %@", err.localizedDescription)
                 self.noteTrouble("the discovery browser is stuck waiting: \(err.localizedDescription)")
             case .ready:
                 self.clearTrouble()
@@ -325,7 +325,7 @@ final class EpocCamBrowser {
             guard !conns.contains(where: { $0.serviceKey == svcKey }) else { continue }
             let useFallback = (primaryFailures[svcKey] ?? 0) > 0 && svc.resolve != svc.primary
             let dial = useFallback ? svc.resolve : svc.primary
-            if useFallback { NSLog("EpocCam: advertised IP failing – dialling hostname %@", "\(svc.resolve)") }
+            if useFallback { NSLog("ExMaKino: advertised IP failing – dialling hostname %@", "\(svc.resolve)") }
             // Prime the advertised IP, not whatever we're about to dial: the hostname
             // fallback is a .service endpoint carrying no address to ping, and it's the
             // path a struggling phone spends nearly all its retries on.
@@ -398,7 +398,7 @@ final class EpocCamBrowser {
         }
         c.start()
         mc.conn = c
-        NSLog("EpocCam: connecting to %@", endpoint.debugDescription)
+        NSLog("ExMaKino: connecting to %@", endpoint.debugDescription)
     }
 
     // MARK: - Identity & assignment
@@ -416,7 +416,7 @@ final class EpocCamBrowser {
 
         // Same phone reached twice (e.g. two mDNS names / IPv4+IPv6) — keep the first.
         if let dup = conns.first(where: { $0 !== mc && $0.live && $0.deviceKey == key }) {
-            NSLog("EpocCam: dropping duplicate connection to %@ (already on slot %@)",
+            NSLog("ExMaKino: dropping duplicate connection to %@ (already on slot %@)",
                   key, dup.slot?.label ?? "?")
             dropConnection(mc, notifySlot: false)
             return
@@ -424,14 +424,14 @@ final class EpocCamBrowser {
         mc.deviceKey = key
 
         guard let slot = assignSlot(for: key) else {
-            NSLog("EpocCam: no free slot for %@ – dropping", key)
+            NSLog("ExMaKino: no free slot for %@ – dropping", key)
             dropConnection(mc, notifySlot: false)
             return
         }
         mc.slot = slot
         remember(key: key, slot: slot)
 
-        NSLog("EpocCam[%@]: live device %@", slot.label, key)
+        NSLog("ExMaKino[%@]: live device %@", slot.label, key)
         postStatus(slot, "Camera \(slot.label) connected – receiving video…")
 
         // Apply this slot's remembered resolution to the freshly bound phone.
@@ -478,12 +478,12 @@ final class EpocCamBrowser {
         if !mc.everLive {
             let n = (primaryFailures[mc.serviceKey] ?? 0) + 1
             primaryFailures[mc.serviceKey] = n
-            NSLog("EpocCam: connect to %@ failed (x%d) – will retry", mc.endpoint.debugDescription, n)
+            NSLog("ExMaKino: connect to %@ failed (x%d) – will retry", mc.endpoint.debugDescription, n)
         }
         let freed = mc.slot
         dropConnection(mc, notifySlot: true)
         if let slot = freed {
-            NSLog("EpocCam[%@] disconnected – will reconnect", slot.label)
+            NSLog("ExMaKino[%@] disconnected – will reconnect", slot.label)
         }
         // Reconnect the same phone (still discovered) or pick up a waiting one.
         scheduleReconnect(delay: 0.2)
@@ -554,10 +554,10 @@ final class EpocCamBrowser {
     // where a struggling phone spends nearly all its retries.
     private func primeARP(_ endpoint: NWEndpoint) {
         guard case let .hostPort(host: .ipv4(addr), _) = endpoint else {
-            NSLog("EpocCam: ARP prime skipped – no advertised IP for %@", "\(endpoint)")
+            NSLog("ExMaKino: ARP prime skipped – no advertised IP for %@", "\(endpoint)")
             return
         }
-        NSLog("EpocCam: priming ARP for %@", "\(addr)")
+        NSLog("ExMaKino: priming ARP for %@", "\(addr)")
         DispatchQueue.global(qos: .utility).async { [weak self] in
             // A single 1s ping isn't enough to wake a Wi-Fi radio in power save —
             // a cold Galaxy S7 answered at ~60ms/packet only after several packets,

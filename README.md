@@ -1,12 +1,14 @@
-# ExMachino
+# ExMaKino
+
+(Formerly ExMachino; before that, EpocCam-streamer and EpocCam-receiver.)
 
 Dual-camera video system for live performance: Android phones stream H.264 over Wi-Fi to a
 macOS receiver, which publishes each as a Syphon source (and optionally NDI) for Millumin.
 
 | | |
 | --- | --- |
-| [`streamer/`](streamer/) | Android app (Kotlin). Captures, encodes, advertises itself over mDNS, serves TCP on 5054. |
-| [`viewer/`](viewer/) | macOS app (Swift). Discovers phones, decodes, publishes "EpocCam A" / "EpocCam B". |
+| [`streamer/`](streamer/) | Android app (Kotlin), "ExMaKino Streamer". Captures, encodes, advertises itself over mDNS, serves TCP on 5054. |
+| [`viewer/`](viewer/) | macOS app (Swift), "ExMaKino Viewer". Discovers phones, decodes, publishes the Syphon sources "EpocCam A" / "EpocCam B". |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Design notes and the measurements behind them. Read this first. |
 
 ## Versioning

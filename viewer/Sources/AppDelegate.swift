@@ -85,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
             .filter { $0.processIdentifier != mine }
         guard let existing = others.first else { return true }
-        NSLog("EpocCam: another viewer is already running (pid %d) — activating it and exiting",
+        NSLog("ExMaKino: another viewer is already running (pid %d) — activating it and exiting",
               existing.processIdentifier)
         existing.activate(options: [.activateIgnoringOtherApps])
         NSApp.terminate(nil)
@@ -101,11 +101,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let appMenuItem = NSMenuItem()
         mainMenu.addItem(appMenuItem)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "About EpocCam Viewer",
+        appMenu.addItem(withTitle: "About ExMaKino Viewer",
                         action: #selector(showAbout(_:)),
                         keyEquivalent: "")
         appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: "Quit EpocCam Viewer",
+        appMenu.addItem(withTitle: "Quit ExMaKino Viewer",
                         action: #selector(NSApplication.terminate(_:)),
                         keyEquivalent: "q")
         appMenuItem.submenu = appMenu
@@ -225,9 +225,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showAbout(_ sender: Any?) {
         let credits = NSAttributedString(string:
-            "Dual-camera EpocCam receiver — discovers phones over mDNS and publishes\n" +
+            "Dual-camera ExMaKino receiver — discovers phones over mDNS and publishes\n" +
             "each as a Syphon source (\"EpocCam A\" / \"EpocCam B\") for Millumin and others.\n\n" +
-            "github.com/stanelie/EpocCam-receiver")
+            "github.com/stanelie/ExMaKino")
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
 
@@ -241,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if on {
             for slot in CameraSlot.allCases where ndiSink(slot) == nil {
                 guard let b = NDIBridge(name: slot.syphonName) else {
-                    NSLog("EpocCam[%@]: NDI sender could not be created", slot.label)
+                    NSLog("ExMaKino[%@]: NDI sender could not be created", slot.label)
                     ndiFailed.append(slot.label)
                     continue
                 }
@@ -261,7 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 + "This usually means the NDI runtime could not be loaded. Syphon output is "
                 + "unaffected and continues to work.")
         }
-        NSLog("EpocCam: NDI output %@", on ? "ON" : "OFF")
+        NSLog("ExMaKino: NDI output %@", on ? "ON" : "OFF")
         syncOutputMenu()
     }
 
@@ -307,7 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard gate.wait(timeout: .now()) == .success else {
             let n = (ndiDropped[slot] ?? 0) + 1
             ndiDropped[slot] = n
-            if n % 30 == 0 { NSLog("EpocCam[%@]: NDI behind — %d frames dropped", slot.label, n) }
+            if n % 30 == 0 { NSLog("ExMaKino[%@]: NDI behind — %d frames dropped", slot.label, n) }
             return
         }
         queue.async {
@@ -323,7 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let changed = UserDefaults.standard.bool(forKey: Self.kNDIH264Key) != on
         UserDefaults.standard.set(on, forKey: Self.kNDIH264Key)
         syncOutputMenu()
-        NSLog("EpocCam: NDI encoding = %@", on ? "H.264 passthrough" : "SpeedHQ")
+        NSLog("ExMaKino: NDI encoding = %@", on ? "H.264 passthrough" : "SpeedHQ")
 
         // Recycle the senders on a real change. This switches the frame format
         // (BGRA <-> H.264) and a receiver that already negotiated the old one does not
@@ -331,11 +331,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Dropping and recreating the source makes the receiver reconnect and pick up
         // the new format.
         if changed, UserDefaults.standard.bool(forKey: Self.kNDIKey) {
-            NSLog("EpocCam: recycling NDI senders for the format change")
+            NSLog("ExMaKino: recycling NDI senders for the format change")
             tearDownNDI { [weak self] in
                 guard let self, UserDefaults.standard.bool(forKey: Self.kNDIKey) else { return }
                 self.setNDI(true)
-                NSLog("EpocCam: NDI senders back up in %@ mode",
+                NSLog("ExMaKino: NDI senders back up in %@ mode",
                       self.ndiPassthrough ? "H.264 passthrough" : "SpeedHQ")
             }
         }
@@ -372,7 +372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(on, forKey: Self.kAlwaysOnTopKey)
         window?.level = on ? .floating : .normal
         alwaysOnTopItem?.state = on ? .on : .off
-        NSLog("EpocCam: always on top %@", on ? "ON" : "OFF")
+        NSLog("ExMaKino: always on top %@", on ? "ON" : "OFF")
     }
 
     // Overlay buttons are AppKit views layered over VideoView — like the LED button, they
@@ -409,7 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let st = focusStates[slot], st.afSupported else { return }
         let goingManual = !st.state.isManual
         browser.sendFocusCommand(slot: slot, goingManual ? .manual : .auto)
-        NSLog("EpocCam[%@]: focus %@ requested", slot.label, goingManual ? "MANUAL" : "AUTO")
+        NSLog("ExMaKino[%@]: focus %@ requested", slot.label, goingManual ? "MANUAL" : "AUTO")
         // Deliberately no optimistic update: the phone reports the real state back, and
         // showing a state it might not reach would be worse than a moment of lag.
     }
@@ -418,7 +418,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let slot = CameraSlot(rawValue: sender.tag) else { return }
         guard focusStates[slot]?.afSupported == true else { return }
         browser.sendFocusCommand(slot: slot, .refocus)
-        NSLog("EpocCam[%@]: refocus requested", slot.label)
+        NSLog("ExMaKino[%@]: refocus requested", slot.label)
     }
 
     private func applyFocusAppearance(_ slot: CameraSlot) {
@@ -446,7 +446,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         torchOn[slot] = on
         applyLightAppearance(slot)
         browser.setTorch(slot: slot, on: on)
-        NSLog("EpocCam[%@]: torch %@ requested", slot.label, on ? "ON" : "OFF")
+        NSLog("ExMaKino[%@]: torch %@ requested", slot.label, on ? "ON" : "OFF")
     }
 
     private func applyLightAppearance(_ slot: CameraSlot) {
@@ -464,7 +464,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let want = !st.eisOn
         UserDefaults.standard.set(want, forKey: slot.stabilizationKey)   // survives restarts
         browser.setStabilization(slot: slot, on: want)
-        NSLog("EpocCam[%@]: digital stabilization %@ requested", slot.label, want ? "ON" : "OFF")
+        NSLog("ExMaKino[%@]: digital stabilization %@ requested", slot.label, want ? "ON" : "OFF")
         // No optimistic update — the phone reports back what it actually applied.
     }
 
@@ -500,7 +500,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // that comes back clamped and leaves the menu disagreeing with the stream.
         if rate >= 60, let st = fpsStates[slot], !st.supports60 { return }
         browser.setFps(slot: slot, fps: rate)
-        NSLog("EpocCam[%@]: user selected %d fps", slot.label, rate)
+        NSLog("ExMaKino[%@]: user selected %d fps", slot.label, rate)
         // Optimistic check so the click registers immediately; the phone's fpsState packet
         // corrects it if the encoder settled somewhere else.
         applyFrameRateMenu(slot, pending: rate)
@@ -531,7 +531,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let window else { return }
         let active = NSApp.isActive
         window.backgroundColor = active ? Self.focusRed : .windowBackgroundColor
-        NSLog("EpocCam: window focus %@ — titlebar %@",
+        NSLog("ExMaKino: window focus %@ — titlebar %@",
               active ? "GAINED" : "lost", active ? "RED" : "normal")
     }
 
@@ -543,7 +543,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if want && !st.frontAvailable { return }
         if !want && !st.backAvailable { return }
         browser.setCameraFacing(slot: slot, front: want)
-        NSLog("EpocCam[%@]: %@ camera requested", slot.label, want ? "front" : "back")
+        NSLog("ExMaKino[%@]: %@ camera requested", slot.label, want ? "front" : "back")
         // No optimistic update — the phone reports back which camera it actually opened.
     }
 
@@ -604,7 +604,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ndiLock.lock(); let sink = ndi[slot]; ndiLock.unlock()
             if let fps = fpsStates[slot]?.current { sink?.setDeclaredFrameRate(Int32(fps)) }
         }
-        NSLog("EpocCam: swapped per-camera state and settings to follow the cameras")
+        NSLog("ExMaKino: swapped per-camera state and settings to follow the cameras")
     }
 
     // Called on the main thread when a slot's sender advertises its available formats.
@@ -637,7 +637,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activeFormatIndex[slot] = idx
         resolutionMenus[slot]?.items.forEach { $0.state = $0.tag == idx ? .on : .off }
         browser.selectFormat(slot: slot, index: idx)
-        NSLog("EpocCam[%@]: user selected format index %d", slot.label, idx)
+        NSLog("ExMaKino[%@]: user selected format index %d", slot.label, idx)
     }
 
     // MARK: - Window
@@ -647,7 +647,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window = NSWindow(contentRect: rect,
                           styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
-        window.title = "EpocCam Viewer"
+        window.title = "ExMaKino Viewer"
         window.center()
         window.makeKeyAndOrderFront(nil)
 
@@ -870,7 +870,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.count += 1
         let elapsed = now - m.windowStart
         if elapsed >= 5.0 {
-            NSLog("EpocCam[%@] FPS: %.1f (%d frames in %.1fs)",
+            NSLog("ExMaKino[%@] FPS: %.1f (%d frames in %.1fs)",
                   slot.label, Double(m.count) / elapsed, m.count, elapsed)
             m.windowStart = now
             m.count = 0
@@ -884,7 +884,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // everything looks healthy while Millumin receives nothing. That is the worst way to
     // discover a problem, and it cost an evening on a Mac that had never run the app before.
     private func reportLibraryFailure(_ title: String, _ detail: String) {
-        NSLog("EpocCam: LIBRARY FAILURE — %@: %@", title, detail)
+        NSLog("ExMaKino: LIBRARY FAILURE — %@: %@", title, detail)
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = title
@@ -927,7 +927,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 "Bonjour discovery is not working — \(reason).\n\n"
                 + "The most common cause on a Mac that has not run this app before is that "
                 + "macOS has not granted it Local Network access. Check System Settings ▸ "
-                + "Privacy & Security ▸ Local Network and make sure EpocCam Viewer is "
+                + "Privacy & Security ▸ Local Network and make sure ExMaKino Viewer is "
                 + "enabled, then restart the app.\n\n"
                 + "Phones will never appear until this is resolved.")
         }
@@ -982,7 +982,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.stabStates[slot] = st
             self.applyStabilizationMenu(slot)
-            NSLog("EpocCam[%@]: OIS %@, EIS %@", slot.label,
+            NSLog("ExMaKino[%@]: OIS %@, EIS %@", slot.label,
                   st.oisSupported ? (st.oisOn ? "on" : "available") : "unavailable",
                   st.eisSupported ? (st.eisOn ? "on" : "off") : "unavailable")
         }
@@ -993,7 +993,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // fallback isn't re-requested on every reconnect.
             UserDefaults.standard.set(st.front, forKey: slot.cameraFacingKey)
             self.applyCameraAppearance(slot)
-            NSLog("EpocCam[%@]: %@ camera (front available: %@)",
+            NSLog("ExMaKino[%@]: %@ camera (front available: %@)",
                   slot.label, st.front ? "front" : "back", st.frontAvailable ? "yes" : "no")
         }
         browser.onFps = { [weak self] slot, st in
@@ -1008,7 +1008,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // NDI receivers clock off the declared rate, so it has to track the real one.
             self.ndiLock.lock(); let sink = self.ndi[slot]; self.ndiLock.unlock()
             sink?.setDeclaredFrameRate(Int32(st.current))
-            NSLog("EpocCam[%@]: streaming at %d fps (60fps capable: %@)",
+            NSLog("ExMaKino[%@]: streaming at %d fps (60fps capable: %@)",
                   slot.label, st.current, st.supports60 ? "yes" : "no")
         }
         browser.onFocusState = { [weak self] slot, st in

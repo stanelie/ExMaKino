@@ -8,13 +8,13 @@ VERSION="$(cat "$ROOT/VERSION" | tr -d '[:space:]')"
 OUT="$ROOT/dist"
 GRADLE="${GRADLE:-$HOME/.gradle/wrapper/dists/gradle-9.6.1-bin/4ticwg1pgcbps2hj28r8so764/gradle-9.6.1/bin/gradle}"
 
-echo "==> ExMachino $VERSION"
+echo "==> ExMaKino $VERSION"
 rm -rf "$OUT" && mkdir -p "$OUT"
 
 echo "==> Building streamer (Android)"
 ( cd "$ROOT/streamer" && "$GRADLE" assembleDebug -q )
-cp "$ROOT/streamer/app/build/outputs/apk/debug/epoccam-streamer.apk" \
-   "$OUT/exmachino-streamer-v$VERSION.apk"
+cp "$ROOT/streamer/app/build/outputs/apk/debug/exmakino-streamer.apk" \
+   "$OUT/exmakino-streamer-v$VERSION.apk"
 
 echo "==> Building viewer (macOS)"
 ( cd "$ROOT/viewer" && ./build.sh >/dev/null )
@@ -26,15 +26,15 @@ echo "==> Building viewer (macOS)"
 # broken before it ever launched. ditto is Apple's prescribed way to archive a bundle: it
 # preserves symlinks, resource forks and extended attributes.
 ( cd "$ROOT/viewer/.build" \
-  && ditto -c -k --sequesterRsrc --keepParent EpocCamViewer.app \
-       "$OUT/exmachino-viewer-v$VERSION.zip" )
+  && ditto -c -k --sequesterRsrc --keepParent ExMaKinoViewer.app \
+       "$OUT/exmakino-viewer-v$VERSION.zip" )
 # Verify what actually ships, not what was built: unpack the archive somewhere clean and
 # check the signature there. This is the only step that would have caught the zip bug.
 VERIFY="$(mktemp -d)"
-ditto -x -k "$OUT/exmachino-viewer-v$VERSION.zip" "$VERIFY"
-codesign --verify --deep --strict "$VERIFY/EpocCamViewer.app" \
+ditto -x -k "$OUT/exmakino-viewer-v$VERSION.zip" "$VERIFY"
+codesign --verify --deep --strict "$VERIFY/ExMaKinoViewer.app" \
   || { echo "!! the ARCHIVED app fails signature verification" >&2; exit 1; }
-test -L "$VERIFY/EpocCamViewer.app/Contents/Frameworks/Syphon.framework/Versions/Current" \
+test -L "$VERIFY/ExMaKinoViewer.app/Contents/Frameworks/Syphon.framework/Versions/Current" \
   || { echo "!! framework symlinks were flattened by the archiver" >&2; exit 1; }
 rm -rf "$VERIFY"
 echo "    archived app verifies"

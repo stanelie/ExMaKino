@@ -12,11 +12,11 @@ class StreamingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel("epoccam_stream", "EpocCam Streamer", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel("epoccam_stream", "ExMaKino Streamer", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "Live stream active" }
         )
         startForeground(1, NotificationCompat.Builder(this, "epoccam_stream")
-            .setContentTitle("EpocCam Streaming")
+            .setContentTitle("ExMaKino Streaming")
             .setContentText("Live stream active — open app to stop")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOngoing(true)

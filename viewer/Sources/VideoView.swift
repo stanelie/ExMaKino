@@ -78,7 +78,7 @@ final class VideoView: NSView {
         }
         pendingLock.unlock()
         if let (n, secs) = report, n > 0 {
-            NSLog("EpocCam[%@] display: %d frames superseded in %.1fs (main thread behind)",
+            NSLog("ExMaKino[%@] display: %d frames superseded in %.1fs (main thread behind)",
                   label, n, secs)
         }
         guard needsSchedule else { return }

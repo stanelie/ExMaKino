@@ -32,7 +32,7 @@ android {
 
     applicationVariants.all { variant ->
         variant.outputs.all {
-            outputFileName = "epoccam-streamer.apk"
+            outputFileName = "exmakino-streamer.apk"
         }
     }
 
