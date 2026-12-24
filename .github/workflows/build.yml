@@ -1,0 +1,44 @@
+# Builds both apps on every branch except main. No signing secrets: the only
+# secret used is the read-only deploy key for the private NDI SDK repo.
+name: Build
+
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  streamer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      # The wrapper in streamer/ is stale (7.5); this is the Gradle build-all.sh uses.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 9.6.1
+      - run: gradle --no-daemon -p streamer assembleDebug
+
+  # Intel, not arm64: in Dec 2026 arm64 macOS runners were often unavailable
+  # (GitHub capacity). Intel builds the universal app just the same.
+  viewer:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: stanelie/ndi-sdk-apple
+          ssh-key: ${{ secrets.NDI_SDK_DEPLOY_KEY }}
+          path: ndi-sdk
+      - name: Build
+        env:
+          NDI_SDK_DIR: ${{ github.workspace }}/ndi-sdk
+        run: viewer/build.sh
