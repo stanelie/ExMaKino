@@ -8,7 +8,7 @@ macOS receiver, which publishes each as a Syphon source (and optionally NDI) for
 | | |
 | --- | --- |
 | [`streamer/`](streamer/) | Android app (Kotlin), "ExMaKino Streamer". Captures, encodes, advertises itself over mDNS, serves TCP on 5054. |
-| [`viewer/`](viewer/) | macOS app (Swift), "ExMaKino Viewer". Discovers phones, decodes, publishes the Syphon sources "EpocCam A" / "EpocCam B". |
+| [`viewer/`](viewer/) | macOS app (Swift), "ExMaKino Viewer". Discovers phones, decodes, publishes the Syphon sources "ExMaKino A" / "ExMaKino B". |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Design notes and the measurements behind them. Read this first. |
 
 ## Versioning

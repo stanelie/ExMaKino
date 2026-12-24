@@ -150,7 +150,9 @@ jobs:
           ditto -x -k "$zip" "$check"
           app="$check/ExMaKinoViewer.app"
           codesign --verify --deep --strict "$app"
-          codesign -dv "$app" 2>&1 | grep -E "Authority=Developer ID Application|TeamIdentifier|flags=.*runtime"
+          codesign -dvv "$app" 2>&1 | tee cs.txt | grep -E "Authority=|TeamIdentifier|flags="
+          grep -q "^Authority=Developer ID Application: Le Projet Ex Machina" cs.txt
+          grep -q "flags=.*runtime" cs.txt
           test -L "$app/Contents/Frameworks/Syphon.framework/Versions/Current"
           v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
           test "$v" = "$VERSION_NAME" || { echo "app says $v, not $VERSION_NAME"; exit 1; }

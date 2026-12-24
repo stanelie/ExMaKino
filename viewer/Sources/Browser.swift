@@ -3,7 +3,7 @@ import Network
 import CoreVideo
 
 // Discovers _epoccam._tcp streamers and maintains up to two concurrent connections,
-// each published to its own Syphon output ("EpocCam A" / "EpocCam B").
+// each published to its own Syphon output ("ExMaKino A" / "ExMaKino B").
 //
 // Slot assignment is done entirely on the viewer side — the phones need no special
 // firmware. Each connection is identified once it goes live by the phone's MAC
