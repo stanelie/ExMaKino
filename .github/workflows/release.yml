@@ -62,8 +62,9 @@ jobs:
         env:
           DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
-          mkdir -p ~/.android
-          echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          ks="$RUNNER_TEMP/debug.keystore"
+          echo "$DEBUG_KEYSTORE_B64" | base64 -d > "$ks"
+          echo "DEBUG_KEYSTORE=$ks" >> "$GITHUB_ENV"
       - run: gradle --no-daemon -p streamer assembleDebug
       - name: Check version and signature
         run: |

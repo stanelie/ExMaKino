@@ -26,6 +26,17 @@ android {
         versionName exmVersion
     }
 
+    // CI points DEBUG_KEYSTORE at the keystore it decoded from secrets, the same one
+    // the Mac has always signed releases with. AGP ignores ~/.android/debug.keystore on
+    // GitHub's runners and signs with a key of its own, so the path has to be explicit.
+    // Locally this is unset and AGP's usual debug key is used.
+    signingConfigs {
+        debug {
+            def ks = System.getenv("DEBUG_KEYSTORE")
+            if (ks) storeFile file(ks)
+        }
+    }
+
     buildTypes {
         debug { debuggable true }
     }
