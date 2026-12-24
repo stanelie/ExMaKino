@@ -148,10 +148,15 @@ echo "==> Signing (${SIGN_ID})"
 # inside it, so signing Syphon.framework (or Versions/A) while its own binary is unsigned
 # fails with "code object is not signed at all / In subcomponent: .../Versions/A/Syphon",
 # which reads like a verification error rather than an ordering mistake.
-codesign --force --sign "$SIGN_ID" "$FW/Syphon.framework/Versions/A/Syphon"
-codesign --force --sign "$SIGN_ID" "$FW/Syphon.framework/Versions/A"
-codesign --force --sign "$SIGN_ID" "$FW/libndi.dylib"
-codesign --force --sign "$SIGN_ID" "$APP"
+# A real identity (Developer ID) also gets the hardened runtime and a secure timestamp,
+# both required for notarization. Ad-hoc ("-") can't carry a timestamp, and hardened
+# runtime's library validation would reject the ad-hoc-signed libndi and Syphon.
+CS_OPTS=()
+if [ "$SIGN_ID" != "-" ]; then CS_OPTS=(--options runtime --timestamp); fi
+codesign --force "${CS_OPTS[@]}" --sign "$SIGN_ID" "$FW/Syphon.framework/Versions/A/Syphon"
+codesign --force "${CS_OPTS[@]}" --sign "$SIGN_ID" "$FW/Syphon.framework/Versions/A"
+codesign --force "${CS_OPTS[@]}" --sign "$SIGN_ID" "$FW/libndi.dylib"
+codesign --force "${CS_OPTS[@]}" --sign "$SIGN_ID" "$APP"
 codesign --verify --deep --strict "$APP" || { echo "!! signature failed to verify" >&2; exit 1; }
 
 echo ""
