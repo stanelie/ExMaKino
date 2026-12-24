@@ -86,9 +86,11 @@ jobs:
     needs: version
     if: needs.version.outputs.new == 'true'
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
+    environment: release
     env:
       VERSION_NAME: ${{ needs.version.outputs.name }}
+      SIGN_ID: "Developer ID Application: Le Projet Ex Machina (${{ vars.APPLE_TEAM_ID }})"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -96,23 +98,69 @@ jobs:
           repository: stanelie/ndi-sdk-apple
           ssh-key: ${{ secrets.NDI_SDK_DEPLOY_KEY }}
           path: ndi-sdk
-      - name: Build
+      # A throwaway keychain for this job only, holding just the Developer ID
+      # certificate and key; deleted at the end of the job.
+      - name: Install the Developer ID certificate
+        env:
+          DEVID_P12_B64: ${{ secrets.DEVID_P12_B64 }}
+          DEVID_P12_PASSWORD: ${{ secrets.DEVID_P12_PASSWORD }}
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          kcpass=$(uuidgen)
+          security create-keychain -p "$kcpass" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpass" "$kc"
+          echo "$DEVID_P12_B64" | base64 -d > "$RUNNER_TEMP/devid.p12"
+          security import "$RUNNER_TEMP/devid.p12" -k "$kc" -P "$DEVID_P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/devid.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpass" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$kc" | grep -F "$SIGN_ID"
+          echo "KEYCHAIN=$kc" >> "$GITHUB_ENV"
+      - name: Build and sign
         env:
           NDI_SDK_DIR: ${{ github.workspace }}/ndi-sdk
         run: viewer/build.sh
-      # Same archive and checks as build-all.sh: ditto keeps the framework's
-      # symlinks, and the check runs on what ships, not on what was built.
+      - name: Notarize and staple
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          app=viewer/.build/ExMaKinoViewer.app
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+            --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" \
+            --wait --timeout 30m --output-format json | tee "$RUNNER_TEMP/notary.json"
+          id=$(plutil -extract id raw "$RUNNER_TEMP/notary.json")
+          status=$(plutil -extract status raw "$RUNNER_TEMP/notary.json")
+          xcrun notarytool log "$id" --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID"
+          rm "$key"
+          test "$status" = "Accepted" || { echo "notarization: $status"; exit 1; }
+          xcrun stapler staple "$app"
+      # Same archive and checks as build-all.sh, plus Gatekeeper's own verdict:
+      # all on the extracted copy, which is what ships.
       - name: Archive and verify
         run: |
           zip="exmakino-viewer-v$VERSION_NAME.zip"
           (cd viewer/.build && ditto -c -k --sequesterRsrc --keepParent ExMaKinoViewer.app "$GITHUB_WORKSPACE/$zip")
           check=$(mktemp -d)
           ditto -x -k "$zip" "$check"
-          codesign --verify --deep --strict "$check/ExMaKinoViewer.app"
-          test -L "$check/ExMaKinoViewer.app/Contents/Frameworks/Syphon.framework/Versions/Current"
-          v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$check/ExMaKinoViewer.app/Contents/Info.plist")
+          app="$check/ExMaKinoViewer.app"
+          codesign --verify --deep --strict "$app"
+          codesign -dv "$app" 2>&1 | grep -E "Authority=Developer ID Application|TeamIdentifier|flags=.*runtime"
+          test -L "$app/Contents/Frameworks/Syphon.framework/Versions/Current"
+          v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
           test "$v" = "$VERSION_NAME" || { echo "app says $v, not $VERSION_NAME"; exit 1; }
-          lipo -info "$check/ExMaKinoViewer.app/Contents/MacOS/ExMaKinoViewer"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute -vv "$app" 2>&1 | tee spctl.txt
+          grep -q "source=Notarized Developer ID" spctl.txt || { echo "Gatekeeper would not accept it"; exit 1; }
+          lipo -info "$app/Contents/MacOS/ExMaKinoViewer"
+      - name: Delete the keychain
+        if: always()
+        run: test -z "$KEYCHAIN" || security delete-keychain "$KEYCHAIN"
       - uses: actions/upload-artifact@v7
         with:
           name: viewer
