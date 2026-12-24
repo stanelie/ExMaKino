@@ -14,7 +14,7 @@ final class VideoDecoder {
     func handle(payload: Data, flags: UInt32) {
         // Decoder-reset signal
         if payload == kResetPayload {
-            NSLog("EpocCam: decoder reset signal received")
+            NSLog("ExMaKino: decoder reset signal received")
             invalidateSession()
             needsReset = true
             return
@@ -22,21 +22,21 @@ final class VideoDecoder {
 
         // Config-only packet (SPS+PPS, flags bit 0x08)
         if flags & kFlagConfig != 0 {
-            NSLog("EpocCam: config packet (SPS/PPS) received (%d bytes)", payload.count)
+            NSLog("ExMaKino: config packet (SPS/PPS) received (%d bytes)", payload.count)
             rebuildFormat(annexB: payload)
             return
         }
 
         // Annex-B bundle (SPS+PPS+IDR) – starts with 00 00 01 or 00 00 00 01
         if payload.count > 3, payload[0] == 0, payload[1] == 0, payload[2] == 1 {
-            NSLog("EpocCam: Annex-B bundle received (%d bytes)", payload.count)
+            NSLog("ExMaKino: Annex-B bundle received (%d bytes)", payload.count)
             handleBundle(annexB: payload)
             return
         }
         if payload.count > 4, payload[0] == 0, payload[1] == 0,
            payload[2] == 0, payload[3] == 1
         {
-            NSLog("EpocCam: Annex-B bundle (4-byte SC) received (%d bytes)", payload.count)
+            NSLog("ExMaKino: Annex-B bundle (4-byte SC) received (%d bytes)", payload.count)
             handleBundle(annexB: payload)
             return
         }
@@ -83,7 +83,7 @@ final class VideoDecoder {
     }
 
     private func rebuildFormat(sps: Data, pps: Data) {
-        NSLog("EpocCam: rebuilding format - SPS %d bytes, PPS %d bytes", sps.count, pps.count)
+        NSLog("ExMaKino: rebuilding format - SPS %d bytes, PPS %d bytes", sps.count, pps.count)
         invalidateSession()
         var desc: CMVideoFormatDescription?
         sps.withUnsafeBytes { spsPtr in
@@ -104,12 +104,12 @@ final class VideoDecoder {
             }
         }
         if desc == nil {
-            NSLog("EpocCam: ERROR - CMVideoFormatDescriptionCreateFromH264ParameterSets failed")
+            NSLog("ExMaKino: ERROR - CMVideoFormatDescriptionCreateFromH264ParameterSets failed")
             return
         }
         formatDesc = desc
         createSession(formatDesc: desc!)
-        NSLog("EpocCam: VT session created OK")
+        NSLog("ExMaKino: VT session created OK")
         needsReset = false
     }
 
@@ -194,14 +194,14 @@ final class VideoDecoder {
             infoFlagsOut: nil
         ) { status, _, imageBuffer, _, _ in
             if status != noErr {
-                NSLog("EpocCam: decode error %d", status)
+                NSLog("ExMaKino: decode error %d", status)
                 return
             }
             guard let imageBuffer else { return }
             me.onFrame?(imageBuffer)
         }
         if decodeStatus != noErr {
-            NSLog("EpocCam: VTDecompressionSessionDecodeFrame error %d", decodeStatus)
+            NSLog("ExMaKino: VTDecompressionSessionDecodeFrame error %d", decodeStatus)
         }
     }
 

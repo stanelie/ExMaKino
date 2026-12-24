@@ -1,0 +1,139 @@
+# On merge to main: if VERSION names a version that has no release yet, build
+# both apps and publish them as release v<VERSION>. Otherwise do nothing, so
+# releasing stays a deliberate VERSION bump, as before.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      code: ${{ steps.v.outputs.code }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)
+          IFS=. read -r a b c <<< "$v"
+          echo "name=$v" >> "$GITHUB_OUTPUT"
+          echo "code=$((a * 10000 + b * 100 + c))" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$v is already released; bump VERSION to release."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  streamer:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    env:
+      VERSION_CODE: ${{ needs.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 9.6.1
+      # Releases have always been debug-signed on the Mac. Signing with that same
+      # keystore keeps every installed copy upgradable in place.
+      - name: Install the Mac's debug keystore
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+      - run: gradle --no-daemon -p streamer assembleDebug
+      - name: Check version and signature
+        run: |
+          apk=streamer/app/build/outputs/apk/debug/exmakino-streamer.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$bt/aapt2" dump badging "$apk" | head -1 | tee badging.txt
+          grep -q "versionCode='$VERSION_CODE'" badging.txt || { echo "APK is not build $VERSION_CODE"; exit 1; }
+          certs=$("$bt/apksigner" verify --print-certs "$apk")
+          echo "$certs" | grep -i 'SHA-1'
+          echo "$certs" | grep -qi 'SHA-1 digest: d350c749ee1cc8b636bb4825ffacd15d4520dcf0' \
+            || { echo "APK is not signed with the Mac's key"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: streamer
+          path: streamer/app/build/outputs/apk/debug/exmakino-streamer.apk
+          retention-days: 7
+
+  viewer:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    env:
+      VERSION_NAME: ${{ needs.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: stanelie/ndi-sdk-apple
+          ssh-key: ${{ secrets.NDI_SDK_DEPLOY_KEY }}
+          path: ndi-sdk
+      - name: Build
+        env:
+          NDI_SDK_DIR: ${{ github.workspace }}/ndi-sdk
+        run: viewer/build.sh
+      # Same archive and checks as build-all.sh: ditto keeps the framework's
+      # symlinks, and the check runs on what ships, not on what was built.
+      - name: Archive and verify
+        run: |
+          zip="exmakino-viewer-v$VERSION_NAME.zip"
+          (cd viewer/.build && ditto -c -k --sequesterRsrc --keepParent ExMaKinoViewer.app "$GITHUB_WORKSPACE/$zip")
+          check=$(mktemp -d)
+          ditto -x -k "$zip" "$check"
+          codesign --verify --deep --strict "$check/ExMaKinoViewer.app"
+          test -L "$check/ExMaKinoViewer.app/Contents/Frameworks/Syphon.framework/Versions/Current"
+          v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$check/ExMaKinoViewer.app/Contents/Info.plist")
+          test "$v" = "$VERSION_NAME" || { echo "app says $v, not $VERSION_NAME"; exit 1; }
+          lipo -info "$check/ExMaKinoViewer.app/Contents/MacOS/ExMaKinoViewer"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: viewer
+          path: exmakino-viewer-v*.zip
+          retention-days: 7
+
+  publish:
+    needs: [version, streamer, viewer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION_NAME: ${{ needs.version.outputs.name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+      - name: Publish release
+        run: |
+          cp streamer/exmakino-streamer.apk "exmakino-streamer-v$VERSION_NAME.apk"
+          gh release create "v$VERSION_NAME" \
+            "exmakino-streamer-v$VERSION_NAME.apk" viewer/exmakino-viewer-v$VERSION_NAME.zip \
+            --title "ExMaKino v$VERSION_NAME" \
+            --notes "$(git log -1 --pretty=%B)" \
+            --target "$GITHUB_SHA"

@@ -6,7 +6,7 @@ VERSION="$(cat "$PROJ/../VERSION" | tr -d '[:space:]')"
 SDK=$(xcrun --show-sdk-path)
 MIN=11.0
 BUILD="$PROJ/.build"
-APP="$BUILD/EpocCamViewer.app"
+APP="$BUILD/ExMaKinoViewer.app"
 MACOS="$APP/Contents/MacOS"
 FW="$APP/Contents/Frameworks"
 RES="$APP/Contents/Resources"
@@ -27,7 +27,8 @@ if [ "${USE_NDI_ADVANCED:-0}" = "1" ]; then
   NDI_DEFINE="-DNDI_ADVANCED=1"
   echo "==> NDI: Advanced SDK (H.264 passthrough enabled — 30-MINUTE TRIAL LIMIT)"
 else
-  NDI_SDK="/Library/NDI SDK for Apple"
+  # NDI_SDK_DIR: CI points this at its checkout of the private ndi-sdk-apple repo.
+  NDI_SDK="${NDI_SDK_DIR:-/Library/NDI SDK for Apple}"
   NDI_LIB="libndi.dylib"
   NDI_DEFINE=""
   echo "==> NDI: base SDK (SpeedHQ only, no time limit)"
@@ -109,14 +110,14 @@ for ARCH in arm64 x86_64; do
     -framework IOSurface \
     -framework Network \
     -framework Syphon \
-    -o "$OBJDIR/$ARCH/EpocCamViewer"
+    -o "$OBJDIR/$ARCH/ExMaKinoViewer"
 done
 
 echo "==> Creating universal binary"
 lipo -create \
-  "$OBJDIR/arm64/EpocCamViewer" \
-  "$OBJDIR/x86_64/EpocCamViewer" \
-  -output "$MACOS/EpocCamViewer"
+  "$OBJDIR/arm64/ExMaKinoViewer" \
+  "$OBJDIR/x86_64/ExMaKinoViewer" \
+  -output "$MACOS/ExMaKinoViewer"
 
 echo "==> Copying Info.plist"
 cp "$PROJ/Resources/Info.plist" "$APP/Contents/Info.plist"
@@ -154,6 +155,6 @@ codesign --force --sign "$SIGN_ID" "$APP"
 codesign --verify --deep --strict "$APP" || { echo "!! signature failed to verify" >&2; exit 1; }
 
 echo ""
-lipo -info "$MACOS/EpocCamViewer"
+lipo -info "$MACOS/ExMaKinoViewer"
 echo "✓  Built: $APP"
 echo "   Run:   open \"$APP\""

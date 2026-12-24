@@ -49,20 +49,20 @@ final class EpocCamConnection {
         // how long an absent phone occupies a connection slot before we move on.
         queue.asyncAfter(deadline: .now() + 2.0) { [weak self] in
             guard let self, !self.live else { return }
-            NSLog("EpocCam: connection timeout – cancelling")
+            NSLog("ExMaKino: connection timeout – cancelling")
             self.conn.cancel()
             self.onDisconnect?()
         }
 
         conn.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
-            NSLog("EpocCam: conn state -> %@", "\(state)")
+            NSLog("ExMaKino: conn state -> %@", "\(state)")
             switch state {
             case .ready:
                 self.live = true
                 // Report the resolved remote endpoint for last-known-host caching
                 let remote = self.conn.currentPath?.remoteEndpoint
-                NSLog("EpocCam: conn ready, remote=%@", remote.map { "\($0)" } ?? "nil")
+                NSLog("ExMaKino: conn ready, remote=%@", remote.map { "\($0)" } ?? "nil")
                 self.onConnected?(remote)
                 // Send format-select immediately so senders that require a viewer
                 // greeting before streaming (e.g. original iOS EpocCam) start up.
@@ -73,9 +73,9 @@ final class EpocCamConnection {
             case .waiting(let err):
                 // Logged only — the 4s startup timeout in start() handles cancellation
                 // so we don't fire onDisconnect twice (once here, once from the timeout).
-                NSLog("EpocCam: conn waiting: %@", err.localizedDescription)
+                NSLog("ExMaKino: conn waiting: %@", err.localizedDescription)
             case .failed(let err):
-                NSLog("EpocCam: conn failed: %@", err.localizedDescription)
+                NSLog("ExMaKino: conn failed: %@", err.localizedDescription)
                 guard self.live else { return }
                 self.live = false
                 self.onDisconnect?()
@@ -135,7 +135,7 @@ final class EpocCamConnection {
             buffer.removeFirst(total)
             // Re-normalize backing so startIndex=0 for next iteration (removeFirst may leave a slice)
             if buffer.startIndex != 0 { buffer = Data(buffer) }
-            NSLog("EpocCam: pkt type=0x%08X totalSize=%d payloadLen=%d flags=0x%08X",
+            NSLog("ExMaKino: pkt type=0x%08X totalSize=%d payloadLen=%d flags=0x%08X",
                   hdr.type, hdr.totalSize, payloadLen, hdr.flags)
             handle(header: hdr, payload: payload)
         }
@@ -146,9 +146,9 @@ final class EpocCamConnection {
     private func handle(header: PktHeader, payload: Data) {
         switch header.type {
         case PktType.capability.rawValue:
-            NSLog("EpocCam: capability packet received (%d bytes payload), sending format-select", payload.count)
+            NSLog("ExMaKino: capability packet received (%d bytes payload), sending format-select", payload.count)
             let formats = parseCapabilityFormats(payload)
-            NSLog("EpocCam: advertised formats: %@", formats.map { $0.label }.joined(separator: ", "))
+            NSLog("ExMaKino: advertised formats: %@", formats.map { $0.label }.joined(separator: ", "))
             if !formats.isEmpty { onFormats?(formats) }
             sendFormatSelect(index: activeFormatIndex)
 
@@ -163,7 +163,7 @@ final class EpocCamConnection {
             // than offered and dead.
             let st = FocusStatus(state: state,
                                  afSupported: payload.count >= 2 && payload[1] != 0)
-            NSLog("EpocCam: focus state: %d (autofocus: %@)",
+            NSLog("ExMaKino: focus state: %d (autofocus: %@)",
                   st.state.rawValue, st.afSupported ? "yes" : "no")
             onFocusState?(st)
 
@@ -171,7 +171,7 @@ final class EpocCamConnection {
             guard payload.count >= 4 else { break }
             let st = StabilizationState(eisSupported: payload[0] != 0, eisOn: payload[1] != 0,
                                         oisSupported: payload[2] != 0, oisOn: payload[3] != 0)
-            NSLog("EpocCam: stabilization EIS(sup=%@ on=%@) OIS(sup=%@ on=%@)",
+            NSLog("ExMaKino: stabilization EIS(sup=%@ on=%@) OIS(sup=%@ on=%@)",
                   st.eisSupported ? "y":"n", st.eisOn ? "y":"n",
                   st.oisSupported ? "y":"n", st.oisOn ? "y":"n")
             onStabilization?(st)
@@ -179,7 +179,7 @@ final class EpocCamConnection {
         case PktType.fpsState.rawValue:
             guard payload.count >= 2 else { break }
             let st = FpsState(current: Int(payload[0]), supports60: payload[1] != 0)
-            NSLog("EpocCam: frame rate %dfps (60fps capable: %@)",
+            NSLog("ExMaKino: frame rate %dfps (60fps capable: %@)",
                   st.current, st.supports60 ? "yes" : "no")
             onFps?(st)
 
@@ -188,7 +188,7 @@ final class EpocCamConnection {
             let st = CameraFacingState(front: payload[0] != 0,
                                        frontAvailable: payload[1] != 0,
                                        backAvailable: payload[2] != 0)
-            NSLog("EpocCam: camera %@ (front available: %@)",
+            NSLog("ExMaKino: camera %@ (front available: %@)",
                   st.front ? "FRONT" : "BACK", st.frontAvailable ? "yes" : "no")
             onCameraFacing?(st)
 
@@ -196,11 +196,11 @@ final class EpocCamConnection {
             guard payload.count >= 2 else { break }
             let level = Int(payload[0])
             let charging = payload[1] != 0
-            NSLog("EpocCam: battery packet: %d%% charging=%@", level, charging ? "true" : "false")
+            NSLog("ExMaKino: battery packet: %d%% charging=%@", level, charging ? "true" : "false")
             onBattery?(level, charging)
 
         default:
-            NSLog("EpocCam: unknown packet type 0x%08X (%d bytes)", header.type, payload.count)
+            NSLog("ExMaKino: unknown packet type 0x%08X (%d bytes)", header.type, payload.count)
         }
     }
 
@@ -229,24 +229,24 @@ final class EpocCamConnection {
     func setTorch(on: Bool) {
         guard live else { return }
         conn.send(content: Data.torchPacket(on: on), completion: .contentProcessed { err in
-            if let err { NSLog("EpocCam: torch send error: %@", err.localizedDescription) }
-            else { NSLog("EpocCam: torch %@ sent", on ? "ON" : "OFF") }
+            if let err { NSLog("ExMaKino: torch send error: %@", err.localizedDescription) }
+            else { NSLog("ExMaKino: torch %@ sent", on ? "ON" : "OFF") }
         })
     }
 
     func setCameraFacing(front: Bool) {
         guard live else { return }
         conn.send(content: Data.cameraPacket(front: front), completion: .contentProcessed { err in
-            if let err { NSLog("EpocCam: camera send error: %@", err.localizedDescription) }
-            else { NSLog("EpocCam: %@ camera requested", front ? "front" : "back") }
+            if let err { NSLog("ExMaKino: camera send error: %@", err.localizedDescription) }
+            else { NSLog("ExMaKino: %@ camera requested", front ? "front" : "back") }
         })
     }
 
     func setFps(_ fps: Int) {
         guard live else { return }
         conn.send(content: Data.fpsPacket(fps), completion: .contentProcessed { err in
-            if let err { NSLog("EpocCam: fps send error: %@", err.localizedDescription) }
-            else { NSLog("EpocCam: frame rate %dfps requested", fps) }
+            if let err { NSLog("ExMaKino: fps send error: %@", err.localizedDescription) }
+            else { NSLog("ExMaKino: frame rate %dfps requested", fps) }
         })
     }
 
@@ -258,15 +258,15 @@ final class EpocCamConnection {
     func sendFocusCommand(_ cmd: Data.FocusCommand) {
         guard live else { return }
         conn.send(content: Data.focusCommandPacket(cmd), completion: .contentProcessed { err in
-            if let err { NSLog("EpocCam: focus cmd send error: %@", err.localizedDescription) }
+            if let err { NSLog("ExMaKino: focus cmd send error: %@", err.localizedDescription) }
         })
     }
 
     private func sendFormatSelect(index: Int) {
         let pkt = Data.formatSelectPacket(index: UInt16(index))
         conn.send(content: pkt, completion: .contentProcessed { err in
-            if let err { NSLog("EpocCam: format-select send error: %@", err.localizedDescription) }
-            else { NSLog("EpocCam: format-select sent (index %d)", index) }
+            if let err { NSLog("ExMaKino: format-select send error: %@", err.localizedDescription) }
+            else { NSLog("ExMaKino: format-select sent (index %d)", index) }
         })
     }
 }
