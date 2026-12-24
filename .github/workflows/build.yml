@@ -24,7 +24,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: 9.6.1
+      # Release signing depends on Gradle honouring DEBUG_KEYSTORE (on GitHub's
+      # runners it ignores ~/.android/debug.keystore). Check that here with a
+      # throwaway key, since the real one is only available to main.
+      - name: Make a throwaway keystore
+        run: |
+          ks="$RUNNER_TEMP/throwaway.keystore"
+          keytool -genkeypair -keystore "$ks" -storepass android -keypass android \
+            -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          keytool -exportcert -keystore "$ks" -storepass android -alias androiddebugkey \
+            | sha1sum | cut -d' ' -f1 > "$RUNNER_TEMP/throwaway.sha1"
+          echo "DEBUG_KEYSTORE=$ks" >> "$GITHUB_ENV"
       - run: gradle --no-daemon -p streamer assembleDebug
+      - name: Check the APK is signed with DEBUG_KEYSTORE
+        run: |
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs streamer/app/build/outputs/apk/debug/exmakino-streamer.apk \
+            | tee certs.txt | grep -i 'SHA-1'
+          grep -qi "SHA-1 digest: $(cat "$RUNNER_TEMP/throwaway.sha1")" certs.txt \
+            || { echo "Gradle ignored DEBUG_KEYSTORE"; exit 1; }
 
   # Intel, not arm64: in Dec 2026 arm64 macOS runners were often unavailable
   # (GitHub capacity). Intel builds the universal app just the same.
