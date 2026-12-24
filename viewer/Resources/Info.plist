@@ -29,6 +29,7 @@
     <key>NSBonjourServices</key>
     <array>
         <string>_epoccam._tcp</string>
+        <string>_ndi._tcp</string>
     </array>
 </dict>
 </plist>

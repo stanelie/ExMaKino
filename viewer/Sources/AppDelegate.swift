@@ -6,7 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var browser: EpocCamBrowser!
 
     // Per-slot UI + output. Each slot owns its own Syphon server so Millumin sees
-    // two distinct sources ("EpocCam A" and "EpocCam B").
+    // two distinct sources ("ExMaKino A" and "ExMaKino B").
     private var syphon:         [CameraSlot: SyphonBridge] = [:]
     // Optional NDI output for consumers that can't speak Syphon. Off by default: unlike
     // Syphon's zero-copy IOSurface handoff, NDI re-encodes every frame, so it costs real
@@ -213,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             outMenu.addItem(warn)
         }
         outMenu.addItem(NSMenuItem.separator())
-        let note = NSMenuItem(title: "Syphon is always on (\"EpocCam A\" / \"EpocCam B\")",
+        let note = NSMenuItem(title: "Syphon is always on (\"ExMaKino A\" / \"ExMaKino B\")",
                               action: nil, keyEquivalent: "")
         note.isEnabled = false
         outMenu.addItem(note)
@@ -226,7 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func showAbout(_ sender: Any?) {
         let credits = NSAttributedString(string:
             "Dual-camera ExMaKino receiver — discovers phones over mDNS and publishes\n" +
-            "each as a Syphon source (\"EpocCam A\" / \"EpocCam B\") for Millumin and others.\n\n" +
+            "each as a Syphon source (\"ExMaKino A\" / \"ExMaKino B\") for Millumin and others.\n\n" +
             "github.com/stanelie/ExMaKino")
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }

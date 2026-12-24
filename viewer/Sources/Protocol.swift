@@ -13,7 +13,7 @@ enum CameraSlot: Int, CaseIterable {
     case b = 1
 
     var label: String { self == .a ? "A" : "B" }
-    var syphonName: String { "EpocCam \(label)" }
+    var syphonName: String { "ExMaKino \(label)" }
 
     // Per-slot UserDefaults key for the last selected format. (lastHostKey/lastPortKey
     // used to live here too, for the "last-known host" fast-start probe that was removed

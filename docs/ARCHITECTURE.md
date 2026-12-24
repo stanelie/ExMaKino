@@ -5,7 +5,7 @@ This system pairs two repos, reverse-engineered from the original iPhone EpocCam
 - **EpocCam-streamer** (Android/Kotlin) — the TCP *server*. Captures the camera, encodes H.264, and serves the stream to one viewer at a time. Advertises itself over mDNS (`_epoccam._tcp`, port 5054).
 - **EpocCam-receiver** (macOS/Swift) — the "EpocCam Viewer", the TCP *client*. Discovers phones, connects out, decodes, and publishes each feed to a **Syphon** server for use in Millumin / other Syphon clients.
 
-**Dual camera:** the receiver accepts two concurrent streamers and publishes them as two distinct Syphon sources, **"EpocCam A"** and **"EpocCam B"**. All slot assignment and the A/B swap are done **entirely on the viewer side** — the phones need no UI for it, because the operator typically has no physical access to the remote phones. (A phone-side A/B button was prototyped and rejected for that reason.)
+**Dual camera:** the receiver accepts two concurrent streamers and publishes them as two distinct Syphon sources, **"ExMaKino A"** and **"ExMaKino B"**. All slot assignment and the A/B swap are done **entirely on the viewer side** — the phones need no UI for it, because the operator typically has no physical access to the remote phones. (A phone-side A/B button was prototyped and rejected for that reason.)
 
 Receiver window: a two-pane view (A left, B right), a per-camera **Resolution** submenu, and **Cameras ▸ Swap A ↔ B** (⌘S), which flips the two feeds and persists the choice.
 
